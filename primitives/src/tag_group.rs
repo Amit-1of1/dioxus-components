@@ -198,6 +198,11 @@ impl TagGroupState {
     }
 
     fn remove_focused_from_keyboard(&mut self, focused_id: &str) -> bool {
+        // The key can come from the tag's remove button (focused by a click, or by Tab on
+        // renderers that ignore its tabindex), which the roving focus doesn't track. Point the
+        // roving focus at the tag first, so removing it moves focus to a neighbour instead of
+        // leaving it on the removed button.
+        self.focus_item(focused_id);
         let ids = self.keyboard_remove_item_ids(focused_id);
         self.remove_items(ids)
     }

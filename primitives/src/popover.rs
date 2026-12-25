@@ -249,19 +249,7 @@ pub fn PopoverContent(props: PopoverContentProps) -> Element {
             return;
         }
 
-        let eval = document::eval(
-            r#"let id = await dioxus.recv();
-            let is_open = await dioxus.recv();
-            let dialog = document.getElementById(id);
-
-            if (is_open) {
-                dialog.trap = window.createFocusTrap(dialog);
-            }
-            if (!is_open && dialog.trap) {
-                dialog.trap.remove();
-                dialog.trap = null;
-            }"#,
-        );
+        let eval = crate::script::run("focusTrap");
         let _ = eval.send(id.to_string());
         let _ = eval.send(open.cloned());
     });

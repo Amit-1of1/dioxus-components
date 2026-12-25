@@ -1,6 +1,6 @@
 //! Defines the [`Avatar`] component and its subcomponents, which manage user profile images with fallback options.
 
-use dioxus::{document, prelude::*};
+use dioxus::prelude::*;
 
 use crate::{use_id_or, use_unique_id};
 
@@ -295,25 +295,7 @@ pub fn AvatarImage(props: AvatarImageProps) -> Element {
         }
 
         let image_id_value = image_id();
-        let mut eval = document::eval(
-            r#"
-            const imageId = await dioxus.recv();
-            const expectedSrc = await dioxus.recv();
-            const image = document.getElementById(imageId);
-
-            const matchesExpectedSrc = image && (
-                image.getAttribute("src") === expectedSrc ||
-                image.currentSrc === expectedSrc ||
-                image.src === expectedSrc
-            );
-
-            if (!matchesExpectedSrc || !image.complete) {
-                dioxus.send("pending");
-            } else {
-                dioxus.send(image.naturalWidth > 0 ? "loaded" : "error");
-            }
-            "#,
-        );
+        let eval = crate::script::run("imageState");
         let _ = eval.send(image_id_value);
         let _ = eval.send(watcher_src.clone());
 

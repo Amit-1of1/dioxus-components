@@ -12,23 +12,9 @@ static POINTERS: GlobalSignal<Vec<Pointer>> = Global::new(|| {
     let runtime = Runtime::current();
     queue_effect(move || {
         runtime.spawn(ScopeId::ROOT, async move {
-            let mut pointer_updates = dioxus::document::eval(
-                // clientX/clientY (not pageX/pageY) must match element handlers
-                // that store `evt.client_coordinates()` and viewport-relative
-                // rects from getBoundingClientRect.
-                "window.addEventListener('pointerdown', (e) => {
-                    dioxus.send(['down', [e.pointerId, e.clientX, e.clientY]]);
-                });
-                window.addEventListener('pointermove', (e) => {
-                    dioxus.send(['move', [e.pointerId, e.clientX, e.clientY]]);
-                });
-                window.addEventListener('pointerup', (e) => {
-                    dioxus.send(['up', [e.pointerId, e.clientX, e.clientY]]);
-                });
-                window.addEventListener('pointercancel', (e) => {
-                    dioxus.send(['up', [e.pointerId, e.clientX, e.clientY]]);
-                });",
-            );
+            // clientX/clientY (not pageX/pageY) must match element handlers that store
+            // `evt.client_coordinates()` and viewport-relative rects from getBoundingClientRect.
+            let pointer_updates = crate::script::run("pointers");
 
             while let Ok((event_type, (pointer_id, x, y))) =
                 pointer_updates.recv::<(String, (i32, f64, f64))>().await

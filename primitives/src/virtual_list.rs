@@ -114,66 +114,7 @@ pub fn VirtualList(props: VirtualListProps) -> Element {
 
     // Subscribe to scroll events via JS bridge
     use_effect(move || {
-        let script = r#"
-            const container = document.getElementById(await dioxus.recv());
-            if (!container) return;
-
-            let scrollEndTimer = null;
-            let lastOffset = null;
-            let lastViewport = null;
-            let lastIsScrolling = null;
-
-            function publish(isScrolling) {
-                const scroll = Math.round(container.scrollTop);
-                const viewport = Math.min(container.clientHeight, window.innerHeight) || 600;
-                // Deduplicate only if the full scroll state is unchanged.
-                if (
-                    scroll === lastOffset &&
-                    viewport === lastViewport &&
-                    isScrolling === lastIsScrolling
-                ) {
-                    return;
-                }
-                lastOffset = scroll;
-                lastViewport = viewport;
-                lastIsScrolling = isScrolling;
-                dioxus.send({
-                    offset: scroll,
-                    viewport: viewport,
-                    isScrolling: isScrolling
-                });
-            }
-
-            function onScroll() {
-                // Clear any pending scroll-end detection
-                if (scrollEndTimer !== null) {
-                    clearTimeout(scrollEndTimer);
-                }
-
-                // Send scroll event immediately (no RAF batching)
-                // This ensures Rust receives the event before the next render
-                publish(true);
-
-                // Debounce scroll-end detection. Firefox in CI can take long
-                // enough between scroll events and measurement reads that a
-                // shorter timeout unfreezes the scroll canvas mid-scroll.
-                scrollEndTimer = setTimeout(() => {
-                    scrollEndTimer = null;
-                    publish(false);
-                }, 600);
-            }
-
-            // Initial publish
-            publish(false);
-
-            container.addEventListener("scroll", onScroll, { passive: true });
-            window.addEventListener("resize", () => publish(false), { passive: true });
-
-            await dioxus.recv();
-            if (scrollEndTimer !== null) clearTimeout(scrollEndTimer);
-            container.removeEventListener("scroll", onScroll);
-        "#;
-        let mut eval = document::eval(script);
+        let eval = crate::script::run("virtualListScroll");
         let _ = eval.send(container_id.peek().clone());
 
         spawn(async move {
@@ -264,16 +205,7 @@ struct ScrollMsg {
 }
 
 async fn sync_container_scroll(container_id: String, scroll_top: u32) {
-    let eval = document::eval(
-        r#"
-        const id = await dioxus.recv();
-        const targetScroll = await dioxus.recv();
-        const container = document.getElementById(id);
-        if (container) {
-            container.scrollTop = targetScroll;
-        }
-        "#,
-    );
+    let eval = crate::script::run("setScrollTop");
     let _ = eval.send(container_id);
     let _ = eval.send(scroll_top);
 }

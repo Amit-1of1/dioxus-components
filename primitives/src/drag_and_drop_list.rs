@@ -715,40 +715,7 @@ pub fn DragAndDropListItem(props: DragAndDropListItemProps) -> Element {
                 // Note: this is only for Firefox (without it, DnD won't work)
                 let _ = event.data_transfer().set_data("text/html", "");
                 let mut document_drop_ctx = ctx;
-                let mut document_drop = document::eval(
-                    r#"
-                    function cleanup() {
-                        document.removeEventListener("dragover", onDragOver, true);
-                        document.removeEventListener("drop", onDrop, true);
-                        document.removeEventListener("dragend", onDragEnd, true);
-                    }
-
-                    function onDragOver(event) {
-                        event.preventDefault();
-                        if (event.dataTransfer) {
-                            event.dataTransfer.dropEffect = "move";
-                        }
-                    }
-
-                    function onDrop(event) {
-                        event.preventDefault();
-                        dioxus.send("drop");
-                        cleanup();
-                    }
-
-                    function onDragEnd() {
-                        dioxus.send("end");
-                        cleanup();
-                    }
-
-                    document.addEventListener("dragover", onDragOver, true);
-                    document.addEventListener("drop", onDrop, true);
-                    document.addEventListener("dragend", onDragEnd, true);
-
-                    await dioxus.recv();
-                    cleanup();
-                    "#,
-                );
+                let document_drop = crate::script::run("documentDrop");
                 spawn(async move {
                     if let Ok(action) = document_drop.recv::<String>().await {
                         if action == "drop" {

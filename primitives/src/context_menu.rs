@@ -31,12 +31,7 @@ const LONG_PRESS_MOVE_TOLERANCE_SQ: f64 = 100.0;
 /// there — it would double-count the pan offset and shift the menu by 2× the
 /// pan distance.
 async fn visual_viewport_offset() -> (f64, f64) {
-    let mut eval = dioxus::document::eval(
-        "const vv = window.visualViewport; \
-         const ua = navigator.userAgent; \
-         const isWebKit = ua.includes('AppleWebKit') && !ua.includes('Chrome'); \
-         dioxus.send(isWebKit ? [vv ? vv.offsetLeft : 0, vv ? vv.offsetTop : 0] : [0, 0]);",
-    );
+    let eval = crate::script::run("visualViewportOffset");
     eval.recv::<(f64, f64)>().await.unwrap_or((0.0, 0.0))
 }
 
@@ -486,18 +481,7 @@ pub fn ContextMenuContent(props: ContextMenuContentProps) -> Element {
             return Box::new(|| {}) as Box<dyn FnOnce()>;
         }
         let root = ctx.root_id;
-        let eval = dioxus::document::eval(
-            "const id = await dioxus.recv(); \
-             const f = (e) => { \
-                 const r = document.getElementById(id); \
-                 if (!r || !r.contains(e.target)) e.preventDefault(); \
-             }; \
-             window.addEventListener('wheel', f, { capture: true, passive: false }); \
-             window.addEventListener('touchmove', f, { capture: true, passive: false }); \
-             await dioxus.recv(); \
-             window.removeEventListener('wheel', f, true); \
-             window.removeEventListener('touchmove', f, true);",
-        );
+        let eval = crate::script::run("blockScrollOutside");
         let _ = eval.send(root.cloned());
         Box::new(move || {
             let _ = eval.send(true);

@@ -38,10 +38,12 @@ mod move_interaction;
 pub mod navbar;
 mod no_script;
 mod pointer;
+// PATCH(rust-ui): page scripts without `eval` on the web.
 pub mod popover;
 mod portal;
 pub mod progress;
 pub mod radio_group;
+mod script;
 pub mod scroll_area;
 // PATCH(rust-ui): nested submenus for dropdown menu, context menu and menubar.
 pub mod select;
@@ -190,22 +192,12 @@ fn use_global_escape_listener(mut on_escape: impl FnMut() + Clone + 'static) {
 
 fn use_global_keydown_listener(key: &'static str, on_escape: impl FnMut() + Clone + 'static) {
     use_effect_with_cleanup(move || {
-        let mut escape = document::eval(
-            "let targetKey = await dioxus.recv();
-            function listener(event) {
-                if (event.key === targetKey) {
-                    event.preventDefault();
-                    dioxus.send(true);
-                }
-            }
-            document.addEventListener('keydown', listener);
-            await dioxus.recv();
-            document.removeEventListener('keydown', listener);",
-        );
+        let escape = script::run("keydown");
         let _ = escape.send(key);
         let mut on_escape = on_escape.clone();
+        let listener = escape.clone();
         spawn(async move {
-            while let Ok(true) = escape.recv().await {
+            while let Ok(true) = listener.recv().await {
                 on_escape();
             }
         });
@@ -220,22 +212,12 @@ fn use_outside_dismiss(
     on_dismiss: impl FnMut() + Clone + 'static,
 ) {
     use_effect_with_cleanup(move || {
-        let mut eval = document::eval(
-            "const id = await dioxus.recv();
-            const f = e => {
-                const root = document.getElementById(id);
-                if (root && !root.contains(e.target)) dioxus.send(true);
-            };
-            document.addEventListener('pointerdown', f, true);
-            document.addEventListener('focusin', f, true);
-            await dioxus.recv();
-            document.removeEventListener('pointerdown', f, true);
-            document.removeEventListener('focusin', f, true);",
-        );
+        let eval = script::run("outsideDismiss");
         let _ = eval.send(id.cloned());
         let mut on_dismiss = on_dismiss.clone();
+        let listener = eval.clone();
         spawn(async move {
-            while let Ok(true) = eval.recv().await {
+            while let Ok(true) = listener.recv().await {
                 on_dismiss();
             }
         });
@@ -261,17 +243,7 @@ fn use_animated_open(
         } else {
             spawn(async move {
                 let id = id.cloned();
-                let mut eval = dioxus::document::eval(
-                    "const id = await dioxus.recv();
-                    const element = document.getElementById(id);
-                    if (element && element.getAnimations().length > 0) {
-                        Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => {}))).then(() => {
-                            dioxus.send(true);
-                        });
-                    } else {
-                        dioxus.send(true);
-                    }"
-                );
+                let eval = script::run("animationsFinished");
                 let _ = eval.send(id);
                 _ = eval.recv::<bool>().await;
                 // The element may have been reopened while we waited for the exit

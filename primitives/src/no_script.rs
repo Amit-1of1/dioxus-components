@@ -25,7 +25,9 @@ pub(crate) fn scripts_supported() -> bool {
         if let Some(supported) = cell.get() {
             return supported;
         }
-        let supported = document::eval("").send(()).is_ok();
+        // On the web the scripts run as a module (`script`), and probing `eval` there would
+        // abort the app under a strict Content-Security-Policy.
+        let supported = cfg!(target_arch = "wasm32") || document::eval("").send(()).is_ok();
         cell.set(Some(supported));
         supported
     })

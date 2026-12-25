@@ -1,7 +1,7 @@
 //! Defines the [`Checkbox`] component and its subcomponents, which manage checkbox inputs with controlled state.
 
 use crate::{use_controlled, use_unique_id};
-use dioxus::{document::eval, prelude::*};
+use dioxus::prelude::*;
 use std::ops::Not;
 use std::rc::Rc;
 
@@ -249,28 +249,7 @@ fn BubbleInput(
     // Update the actual input state to match our virtual state.
     use_effect(move || {
         let checked = checked();
-        let js = eval(
-            r#"
-            let id = await dioxus.recv();
-            let action = await dioxus.recv();
-            let input = document.getElementById(id);
-
-            switch(action) {
-                case "checked":
-                    input.checked = true;
-                    input.indeterminate = false;
-                    break;
-                case "indeterminate":
-                    input.indeterminate = true;
-                    input.checked = true;
-                    break;
-                case "unchecked":
-                    input.checked = false;
-                    input.indeterminate = false;
-                    break;
-            }
-            "#,
-        );
+        let js = crate::script::run("checkboxState");
 
         let _ = js.send(id());
         let _ = js.send(checked.to_data_state());

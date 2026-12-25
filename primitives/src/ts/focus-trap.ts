@@ -24,6 +24,9 @@ class FocusTrap {
   private container: HTMLElement;
   private restoreFocusElement: HTMLElement;
   private nodeWalker: TreeWalker;
+  // PATCH(rust-ui): kept so `remove` can take the listener off again. Without this every open
+  // left one more Tab listener on the (still mounted) dialog, and each Tab ran all of them.
+  private onKeyDown: (event: KeyboardEvent) => void;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -41,7 +44,7 @@ class FocusTrap {
       }
     );
     this.focusNext();
-    this.container.addEventListener("keydown", (event) => {
+    this.onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Tab") {
         if (event.shiftKey) {
           this.focusPrevious();
@@ -50,10 +53,17 @@ class FocusTrap {
         }
         event.preventDefault();
       }
-    });
+    };
+    this.container.addEventListener("keydown", this.onKeyDown);
+  }
+
+  // Takes the listener off without moving focus.
+  detach() {
+    this.container.removeEventListener("keydown", this.onKeyDown);
   }
 
   remove() {
+    this.detach();
     this.restoreFocusElement.focus();
   }
 
@@ -99,8 +109,15 @@ declare global {
   }
 }
 
+const traps = new WeakMap<HTMLElement, FocusTrap>();
+
 window.createFocusTrap = (container: HTMLElement) => {
-  return new FocusTrap(container);
+  // PATCH(rust-ui): opening again without a close in between (an effect that reruns) replaces
+  // the old trap instead of stacking a second listener on top of it.
+  traps.get(container)?.detach();
+  const trap = new FocusTrap(container);
+  traps.set(container, trap);
+  return trap;
 };
 
 export {};

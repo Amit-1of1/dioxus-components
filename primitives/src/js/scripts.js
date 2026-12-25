@@ -52,12 +52,22 @@ export const scripts = {
   },
 
   // Starts or removes the focus trap of a dialog (window.createFocusTrap, src/js/focus-trap.js).
+  // The open message can arrive before the dialog is rendered, so wait a few frames for it,
+  // and give up if a close came in meanwhile.
   focusTrap: async (dioxus) => {
     let id = await dioxus.recv();
     let is_open = await dioxus.recv();
+    const wanted = (window.__atollTrapWanted ??= {});
+    wanted[id] = is_open;
     let dialog = document.getElementById(id);
-
-    if (is_open && dialog && window.createFocusTrap) {
+    for (let frame = 0; is_open && !dialog && frame < 30; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      dialog = document.getElementById(id);
+    }
+    for (let frame = 0; is_open && !window.createFocusTrap && frame < 60; frame++) {
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+    if (is_open && wanted[id] && dialog && window.createFocusTrap) {
       dialog.trap = window.createFocusTrap(dialog);
     }
     if (!is_open && dialog && dialog.trap) {

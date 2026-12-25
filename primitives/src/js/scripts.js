@@ -259,12 +259,16 @@ export const scripts = {
 // Runs `scripts[name]` with a channel to Rust. `toRust` gets each value sent, as JSON text.
 // The channel stays open after the script returns, because listeners it added keep sending
 // (`pointers`). Returns the function that hands a value (already parsed from JSON) to the
-// script's `recv`.
+// script's `recv`; its `close()` stops all further sends, and Rust calls it before it frees
+// `toRust`.
 export function run(name, toRust) {
   const queue = [];
   const waiters = [];
+  let closed = false;
   const dioxus = {
-    send: (value) => toRust(JSON.stringify(value === undefined ? null : value)),
+    send: (value) => {
+      if (!closed) toRust(JSON.stringify(value === undefined ? null : value));
+    },
     recv: () =>
       queue.length > 0
         ? Promise.resolve(queue.shift())
@@ -274,6 +278,9 @@ export function run(name, toRust) {
     const waiter = waiters.shift();
     if (waiter) waiter(value);
     else queue.push(value);
+  };
+  push.close = () => {
+    closed = true;
   };
   Promise.resolve()
     .then(() => scripts[name](dioxus))

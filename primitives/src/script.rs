@@ -85,6 +85,7 @@ mod web {
     use serde::{de::DeserializeOwned, Serialize};
     use std::cell::RefCell;
     use wasm_bindgen::prelude::*;
+    use wasm_bindgen::JsCast;
 
     #[wasm_bindgen(module = "/src/js/scripts.js")]
     extern "C" {
@@ -129,6 +130,20 @@ mod web {
                 .await
                 .ok_or(())?;
             serde_json::from_str(&json).map_err(|_| ())
+        }
+    }
+
+    impl Drop for Channel {
+        // Listeners the script added may still fire (a scroll, a pointer move). Close the
+        // channel on the JavaScript side first, so they never call the freed `to_rust`.
+        fn drop(&mut self) {
+            let close = js_sys::Reflect::get(&self.push, &JsValue::from_str("close"));
+            if let Some(close) = close
+                .ok()
+                .and_then(|c| c.dyn_into::<js_sys::Function>().ok())
+            {
+                let _ = close.call0(&JsValue::NULL);
+            }
         }
     }
 }
